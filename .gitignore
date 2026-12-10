@@ -1,0 +1,14 @@
+.agentreplay/
+node_modules/
+.env
+.env.*
+coverage/
+
+__pycache__/
+*.pyc
+trace.json
+*.trace.json
+dist/
+release/
+sdk/python/build/
+*.egg-info/

@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "agentreplay-preview"
+version = "0.8.0rc3"
+description = "Read and replay local AgentReplay integration traces"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+readme = "README.md"
+[tool.setuptools.packages.find]
+include = ["agentreplay*"]
+
+[project.scripts]
+agentreplay-trace = "agentreplay.__main__:main"
+
+[tool.setuptools.package-data]
+agentreplay = ["py.typed"]

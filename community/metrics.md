@@ -1,0 +1,3 @@
+# Metrics and provenance
+
+Run `node community/analytics.mjs` explicitly to query the public GitHub repository REST endpoint. The report is written to website/metrics.json. Stars and forks are observed only if the response matches the exact public repository. Failed queries and absent fields produce null/unavailable. No tokens, telemetry, automated engagement, or fake metrics. External merged contributors, registry downloads, dependency graph and OpenSSF measures require separately validated sources and are not collected in this preview. Counts are not proof of package adoption. Test fixtures are not published as observations.

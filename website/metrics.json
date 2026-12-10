@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "repository": "ismailarainisc-isc/agent-main",
+  "attemptedAt": "2026-12-03T17:54:46.920Z",
+  "metrics": {
+    "stars": {
+      "value": null,
+      "status": "unavailable",
+      "reason": "Source unavailable or invalid"
+    },
+    "forks": {
+      "value": null,
+      "status": "unavailable",
+      "reason": "Source unavailable or invalid"
+    },
+    "contributors": {
+      "value": null,
+      "status": "unavailable",
+      "reason": "External merged PR attribution not implemented"
+    },
+    "npmDownloads": {
+      "value": null,
+      "status": "unavailable",
+      "reason": "Registry ownership/publication not verified"
+    },
+    "pypiDownloads": {
+      "value": null,
+      "status": "unavailable",
+      "reason": "Registry ownership/publication not verified"
+    },
+    "dependentRepos": {
+      "value": null,
+      "status": "unavailable",
+      "reason": "Dependency graph source not connected"
+    },
+    "dependentPackages": {
+      "value": null,
+      "status": "unavailable",
+      "reason": "Dependency graph source not connected"
+    },
+    "mergedPRs": {
+      "value": null,
+      "status": "unavailable",
+      "reason": "Complete PR enumeration not implemented"
+    },
+    "criticality": {
+      "value": null,
+      "status": "unavailable",
+      "reason": "OpenSSF measurement not run"
+    },
+    "scorecard": {
+      "value": null,
+      "status": "unavailable",
+      "reason": "OpenSSF measurement not run"
+    }
+  }
+}

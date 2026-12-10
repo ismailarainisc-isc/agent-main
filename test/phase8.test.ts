@@ -1,0 +1,35 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,writeFileSync,readFileSync,rmSync,linkSync,existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {checkpoint,record,inspect,atomicFile,store,saveObject} from '../src/core.ts';
+import {planRestore,planRollback,rollback,recover,recoveryStatus,restore} from '../src/recovery.ts';
+import {scanIntegrity,diagnostics} from '../src/diagnostics.ts';
+import {lineDiff} from '../src/line-diff.ts';
+import {Recorder,Registry,run,replayRequest,loadTrace} from '../src/integration/index.ts';
+function fixture(t:any){const r=mkdtempSync(join(tmpdir(),'ar8-'));t.after(()=>rmSync(r,{recursive:true,force:true}));writeFileSync(join(r,'a'),'old');writeFileSync(join(r,'b'),'old B');return r;}
+const write=(r:string,p:string,s:string)=>writeFileSync(join(r,p),s);
+const read=(r:string,p:string)=>readFileSync(join(r,p),'utf8');
+function pending(r:string,missing=false){const m=checkpoint(r,['a','b']);write(r,'a','new');if(missing)rmSync(join(r,'b'));else write(r,'b','new B');const p=planRestore(r,m.id),dir=store(r);for(const c of p.plan.changes)if(c.before!==null)saveObject(dir,readFileSync(join(r,c.path)));atomicFile(join(dir,'restore-active.json'),JSON.stringify(p));return p;}
+test('rollback restores original pre-transaction bytes after partial apply',t=>{const r=fixture(t);pending(r);write(r,'a','old');assert.equal(rollback(r,planRollback(r).approval).rolledBack,2);assert.equal(read(r,'a'),'new');assert.equal(read(r,'b'),'new B');assert.equal(recoveryStatus(r).pending,false);});
+test('rollback removes only a file originally absent',t=>{const r=fixture(t);pending(r,true);write(r,'b','old B');rollback(r,planRollback(r).approval);assert.equal(existsSync(join(r,'b')),false);assert.equal(read(r,'a'),'new');});
+test('rollback requires correct direction-specific approval',t=>{const r=fixture(t),p=pending(r);write(r,'a','old');assert.throws(()=>rollback(r,p.approval),/approval/);assert.equal(read(r,'a'),'old');});
+test('rollback preflight refuses new human edit without touching other files',t=>{const r=fixture(t);pending(r);write(r,'a','old');write(r,'b','human');assert.throws(()=>rollback(r,planRollback(r).approval),/Conflict/);assert.equal(read(r,'a'),'old');assert.equal(read(r,'b'),'human');});
+test('persisted rollback direction refuses forward recovery and resumes rollback',t=>{const r=fixture(t),p=pending(r);write(r,'a','old');const q=planRollback(r);atomicFile(join(store(r),'rollback-active.json'),JSON.stringify({approval:q.approval}));assert.throws(()=>recover(r,p.approval),/Rollback/);assert.equal((recoveryStatus(r) as any).direction,'rollback');rollback(r,q.approval);assert.equal(read(r,'a'),'new');});
+test('orphan rollback marker blocks new restore and diagnostics report review',t=>{const r=fixture(t),m=checkpoint(r,['a']);write(r,'a','new');atomicFile(join(store(r),'rollback-active.json'),'{}');assert.throws(()=>restore(r,m.id,planRestore(r,m.id).approval),/marker/);assert.throws(()=>recoveryStatus(r),/Orphan/);assert.ok('error' in diagnostics(r).recovery);});
+test('rollback refuses corrupt backup object',t=>{const r=fixture(t),p=pending(r);write(r,'a','old');write(r,'.agentreplay/objects/'+p.plan.changes[0].before,'corrupt');assert.throws(()=>planRollback(r),/integrity/);assert.equal(read(r,'a'),'old');});
+test('event writer refuses incomplete record',t=>{const r=fixture(t);record(r,'task.started');write(r,'.agentreplay/events.jsonl','{"partial":');assert.throws(()=>record(r,'task.next'),/Incomplete/);assert.equal(read(r,'.agentreplay/events.jsonl'),'{"partial":');});
+test('event writer refuses hard-linked log',t=>{const r=fixture(t);record(r,'task.started');linkSync(join(r,'.agentreplay/events.jsonl'),join(r,'linked'));assert.throws(()=>record(r,'task.next'));});
+test('checkpoint refuses hard-linked source file',t=>{const r=fixture(t);linkSync(join(r,'a'),join(r,'linked'));assert.throws(()=>checkpoint(r,['linked']));});
+test('invalid manifest timestamp rejected',t=>{const r=fixture(t),m=checkpoint(r,['a']);write(r,'.agentreplay/checkpoints/'+m.id+'.json',JSON.stringify({...m,createdAt:'bad'}));assert.throws(()=>inspect(r,m.id),/Invalid manifest/);});
+test('bounded scan reports invalid records without fabricating success',t=>{const r=fixture(t),a=checkpoint(r,['a']);checkpoint(r,['b']);write(r,'.agentreplay/objects/'+a.files[0].sha256,'corrupt');const one=scanIntegrity(r,0,1),two=scanIntegrity(r,1,1);assert.equal(one.total,2);assert.equal(one.nextOffset,1);assert.equal(two.nextOffset,null);assert.equal(one.invalid+two.invalid,1);});
+test('scan rejects invalid page ranges',t=>{const r=fixture(t);for(const [o,l] of [[-1,1],[0,0],[0,101],[0,1.5]])assert.throws(()=>scanIntegrity(r,o,l));});
+test('line diff separates disjoint changes',()=>{assert.deepEqual(lineDiff('a\nb\nc\nd\ne','a\nB\nc\nD\ne'),{available:true,removed:[1,3],added:[1,3]});});
+test('line diff insertion preserves matching suffix',()=>{assert.deepEqual(lineDiff('a\nb','a\nx\nb'),{available:true,removed:[],added:[1]});});
+test('line diff refuses excessive matrix work',()=>{assert.equal(lineDiff('a\n'.repeat(600),'b\n'.repeat(600)).available,false);});
+test('request keyed replay isolates completed requests and rejects duplicate run',async()=>{const registry=new Registry().register({id:'fixture',models:['m'],async *stream(req){yield {type:'text',text:req.prompt};}}),rec=new Recorder({captureText:true}),a=randomUUID(),b=randomUUID();for(const id of [a,b])await run(registry,rec,{model:'m',prompt:id},['fixture'],{allowedProviders:['fixture'],requestId:id});assert.equal(replayRequest(rec.export(),a),a);assert.equal(replayRequest(rec.export(),b),b);assert.throws(()=>replayRequest(rec.export(),randomUUID()),/Missing/);await assert.rejects(run(registry,rec,{model:'m',prompt:'different'},['fixture'],{allowedProviders:['fixture'],requestId:a}),/already completed/);});
+test('ambiguous recorded request fails closed',()=>{const rec=new Recorder({captureText:true}),id=randomUUID();for(const text of ['one','two'])rec.add('model.completed',{requestId:id,text});assert.throws(()=>replayRequest(rec.export(),id),/ambiguous/);});
+test('cooperative deadline cancels adapter and forbids failover',async()=>{let fallback=false;const reg=new Registry().register({id:'slow',models:['m'],async *stream(_,signal){await new Promise<void>(resolve=>{const timer=setTimeout(resolve,100);signal.addEventListener('abort',()=>{clearTimeout(timer);resolve();},{once:true});});yield {type:'text',text:'late'};}}).register({id:'fallback',models:['m'],async *stream(){fallback=true;yield {type:'text',text:'unexpected'};}});await assert.rejects(run(reg,new Recorder(),{model:'m',prompt:'p'},['slow','fallback'],{allowedProviders:['slow','fallback'],deadlineMs:10}),/Cancelled/);assert.equal(fallback,false);});
+test('oversized envelope is rejected before reading file',t=>{const r=fixture(t);write(r,'trace','x'.repeat(6*1024*1024+1));assert.throws(()=>loadTrace(join(r,'trace')),/too large/);});

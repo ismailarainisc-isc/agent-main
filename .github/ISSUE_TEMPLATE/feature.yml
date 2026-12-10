@@ -1,0 +1,9 @@
+name: Feature or integration request
+description: Propose a concrete developer workflow
+body:
+  - type: textarea
+    attributes:
+      label: Problem and proposed behavior
+      description: Describe the use case, acceptance criteria and alternatives.
+    validations:
+      required: true

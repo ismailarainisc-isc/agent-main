@@ -1,0 +1,16 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {PluginHost,Registry,Recorder,run} from '../src/index.ts';
+import {collect,repository,source} from '../community/analytics.mjs';
+const make=()=>({id:'sample',apiVersion:1 as const,capabilities:['provider'] as const,create:()=>({id:'sample',models:['m'],async *stream(){yield {type:'text' as const,text:'ok'};}})});
+test('plugin works with actual run engine',async()=>{const r=new Registry(), h=new PluginHost(r);h.register(make(),['sample']);assert.deepEqual(h.list(),['sample']);const out=await run(r,new Recorder(),{model:'m',prompt:'x'},['sample'],{allowedProviders:['sample']});assert.equal(out.text,'ok');});
+test('unauthorized plugin factory never executes',()=>{let called=false;const p={...make(),create(){called=true;return make().create();}};assert.throws(()=>new PluginHost(new Registry()).register(p,[]));assert.equal(called,false);});
+test('duplicate rejected',()=>{const h=new PluginHost(new Registry());h.register(make(),['sample']);assert.throws(()=>h.register(make(),['sample']));});
+test('mismatched provider identity rejected',()=>{const h=new PluginHost(new Registry());assert.throws(()=>h.register({...make(),create:()=>({...make().create(),id:'other'})},['sample']));assert.deepEqual(h.list(),[]);});
+test('version mismatch rejected',()=>{assert.throws(()=>new PluginHost(new Registry()).register({...make(),apiVersion:2} as any,['sample']));});
+test('capability mismatch rejected',()=>{assert.throws(()=>new PluginHost(new Registry()).register({...make(),capabilities:['storage']} as any,['sample']));});
+test('metrics fixture preserves real zero and source',async()=>{const r=await collect(async url=>{assert.equal(url,source);return {ok:true,json:async()=>({full_name:repository,private:false,stargazers_count:0,forks_count:3})};});assert.equal(r.metrics.stars.value,0);assert.equal(r.metrics.forks.value,3);assert.equal(r.metrics.npmDownloads.value,null);});
+test('wrong repository cannot supply metrics',async()=>{const r=await collect(async()=>({ok:true,json:async()=>({full_name:'other/repo',private:false,stargazers_count:999})}));assert.equal(r.metrics.stars.value,null);});
+test('rate limit is unavailable not zero',async()=>{const r=await collect(async()=>({ok:false,status:429}));assert.equal(r.metrics.stars.value,null);assert.equal(r.metrics.stars.reason,'HTTP 429');});
+test('invalid numeric fields unavailable',async()=>{const r=await collect(async()=>({ok:true,json:async()=>({full_name:repository,private:false,stargazers_count:-1,forks_count:'8'})}));assert.equal(r.metrics.stars.value,null);assert.equal(r.metrics.forks.value,null);});
+test('network error does not fabricate data',async()=>{const r=await collect(async()=>{throw Error('offline');});assert.ok(Object.values(r.metrics).every(x=>x.value===null));});

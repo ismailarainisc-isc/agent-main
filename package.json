@@ -1,0 +1,52 @@
+{
+  "name": "agentreplay-preview",
+  "version": "0.8.0-rc.3",
+  "private": true,
+  "type": "module",
+  "description": "Local-first workspace checkpoints and event metadata for AI agents",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "cli": "node --experimental-strip-types src/cli.ts",
+    "dashboard": "node --experimental-strip-types src/dashboard-cli.ts",
+    "import-trace": "node --experimental-strip-types src/import-trace.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "benchmark": "node benchmarks/run.mjs",
+    "test:release": "python scripts/verify-release.py",
+    "docs": "python scripts/build-docs.py",
+    "community:metrics": "node community/analytics.mjs"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "agentreplay": "dist/entry.js"
+  },
+  "files": [
+    "dist",
+    "dashboard",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "BLOCKER-RESOLUTION.md",
+    "MIGRATION.md",
+    "SOURCE-READINESS.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ismailarainisc-isc/agent-main.git"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3",
+    "@types/node": "22.19.7"
+  }
+}

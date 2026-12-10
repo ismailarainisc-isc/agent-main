@@ -1,0 +1,12 @@
+name: Bug report
+description: Report a reproducible defect without private data
+body:
+  - type: textarea
+    attributes:
+      label: Reproduction
+      description: Include version, OS, minimal steps and expected versus actual behavior. Remove all secrets and real session data.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Relevant sanitized output

@@ -1,0 +1,11 @@
+import { performance } from 'node:perf_hooks';
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, writeFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir, cpus, platform, arch } from 'node:os';
+import { join } from 'node:path';
+import { checkpoint, verify, initializeEncryptedStorage, record } from '../dist/index.js';
+const root=mkdtempSync(join(tmpdir(),'ar9-encryption-bench-'));const old=process.env.AGENTREPLAY_STORAGE_KEY;
+const measure=(fn)=>{const start=performance.now();const result=fn();return {result,ms:performance.now()-start};};
+const median=(a)=>[...a].sort((x,y)=>x-y)[Math.floor(a.length/2)];
+const cases={};try{for(const mode of ['legacy','encrypted']){delete process.env.AGENTREPLAY_STORAGE_KEY;const workspace=join(root,mode);(await import('node:fs')).mkdirSync(workspace);const files=Array.from({length:32},(_,i)=>`file-${i}.bin`);for(let i=0;i<files.length;i++)writeFileSync(join(workspace,files[i]),Buffer.alloc(65536,i));if(mode==='encrypted'){process.env.AGENTREPLAY_STORAGE_KEY=randomBytes(32).toString('hex');initializeEncryptedStorage(workspace);}const checkpoints=[],verifications=[],events=[];let cp;for(let i=0;i<5;i++){const m=measure(()=>checkpoint(workspace,files));cp=m.result;checkpoints.push(m.ms);verifications.push(measure(()=>verify(workspace,cp.id)).ms);}for(let i=0;i<20;i++)events.push(measure(()=>record(workspace,'benchmark.event')).ms);cases[mode]={checkpoint_ms:{samples:checkpoints,median:median(checkpoints)},verify_ms:{samples:verifications,median:median(verifications)},append_event_ms:{samples:events,median:median(events)},objectBytesOnDisk:statSync(join(workspace,'.agentreplay','objects',cp.files[0].sha256)).size};}}finally{if(old===undefined)delete process.env.AGENTREPLAY_STORAGE_KEY;else process.env.AGENTREPLAY_STORAGE_KEY=old;rmSync(root,{recursive:true,force:true});}
+console.log(JSON.stringify({environment:{platform:platform(),arch:arch(),cpu:cpus()[0]?.model,node:process.version},dataset:{files:32,bytesPerFile:65536,checkpointRuns:5,eventWrites:20},cases,scope:'Synthetic local temporary filesystem; order not randomized, mixed cold and deduplicated snapshots, no throughput or power-loss guarantees'},null,2));

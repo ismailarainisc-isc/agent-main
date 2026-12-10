@@ -1,0 +1,19 @@
+{
+  "node": {
+    "passed": 150,
+    "failed": 0,
+    "skipped": 0
+  },
+  "python": {
+    "passed": 12,
+    "failed": 0
+  },
+  "totalAutomatedTests": 162,
+  "releaseChecks": 20,
+  "docsLinks": 108,
+  "docsPages": 19,
+  "platform": "Linux x64",
+  "browser": "not rerun; previously blocked",
+  "target": 300,
+  "stableReleaseReady": false
+}

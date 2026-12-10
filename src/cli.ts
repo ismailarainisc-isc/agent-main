@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+import { diagnostics, scanIntegrity } from './diagnostics.ts';
+import { controlStatus, setFreeze, readAudit } from './security/control.ts';
+import { encryptCheckpoint, verifyArchive, rotateArchive, exportArchive } from './security/vault.ts';
+import { initializeEncryptedStorage, checkpoint, record, verify, inspect } from './core.ts';
+import { list, diff, planRestore, restore, recoveryStatus, recover, branch, planRollback, rollback } from './recovery.ts';
+import { startSession, advance, resume, replay } from './session.ts';
+const [command,...args]=process.argv.slice(2);const root=process.cwd();
+try{
+  let result:unknown;
+  if(command==='storage-init'&&!args.length)result=initializeEncryptedStorage(root);
+  else if(command==='record'&&args.length===1)result=record(root,args[0]);
+  else if(command==='checkpoint'&&args.length)result=checkpoint(root,args);
+  else if(command==='verify'&&args.length===1)result=verify(root,args[0]);
+  else if(command==='list'&&!args.length)result=list(root);
+  else if(command==='inspect'&&args.length===1)result=inspect(root,args[0]);
+  else if(command==='diff'&&args.length===1)result=diff(root,args[0]);
+  else if(command==='plan'&&args.length===1)result=planRestore(root,args[0]);
+  else if(command==='restore'&&args.length===2)result=restore(root,args[0],args[1]);
+  else if(command==='recover'&&!args.length)result=recoveryStatus(root);
+  else if(command==='recover'&&args.length===1)result=recover(root,args[0]);
+  else if(command==='rollback'&&!args.length)result=planRollback(root);
+  else if(command==='rollback'&&args.length===1)result=rollback(root,args[0]);
+  else if(command==='branch'&&args.length===1)result=branch(root,args[0]);
+  else if(command==='start'&&args.length)result=startSession(root,args);
+  else if(command==='advance'&&args.length===2)result=advance(root,args[0],args[1]);
+  else if(command==='resume'&&args.length===1)result=resume(root,args[0]);
+  else if(command==='replay'&&args.length===1)result=replay(root,args[0]);
+  else if(command==='diagnostics'&&!args.length)result=diagnostics(root);
+  else if(command==='scan'&&args.length<=2)result=scanIntegrity(root,args.length?Number(args[0]):0,args.length===2?Number(args[1]):25);
+  else if(command==='security'&&!args.length)result={...controlStatus(root),audit:readAudit(root)};
+  else if(command==='freeze'&&!args.length)result=setFreeze(root,true);
+  else if(command==='unfreeze'&&!args.length)result=setFreeze(root,false);
+  else if(command==='vault-create'&&args.length===1)result=encryptCheckpoint(root,args[0],process.env.AGENTREPLAY_VAULT_PASSPHRASE??'');
+  else if(command==='vault-verify'&&args.length===1)result=verifyArchive(root,args[0],process.env.AGENTREPLAY_VAULT_PASSPHRASE??'');
+  else if(command==='vault-rotate'&&args.length===1)result=rotateArchive(root,args[0],process.env.AGENTREPLAY_VAULT_PASSPHRASE??'',process.env.AGENTREPLAY_NEW_PASSPHRASE??'');
+  else if(command==='vault-export'&&args.length===1)result=exportArchive(root,args[0],process.env.AGENTREPLAY_VAULT_PASSPHRASE??'');
+  else throw new Error('Usage: storage-init | diagnostics | scan [OFFSET] [LIMIT] | security | freeze | unfreeze | vault-create CHECKPOINT | vault-verify ARCHIVE | vault-rotate ARCHIVE | vault-export ARCHIVE |  record KIND | checkpoint FILE... | verify ID | list | inspect ID | diff ID | plan ID | restore ID APPROVAL | recover [APPROVAL] | rollback [APPROVAL] | branch ID | start FILE... | advance SESSION RESPONSE | resume SESSION | replay SESSION');
+  console.log(JSON.stringify(result,null,2));
+}catch(e){console.error(e instanceof Error?e.message:String(e));process.exitCode=1;}

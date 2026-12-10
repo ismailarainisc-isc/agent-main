@@ -1,0 +1,26 @@
+{
+  "version": "0.8.0-rc.3",
+  "node": {
+    "passed": 158,
+    "failed": 0,
+    "skipped": 0
+  },
+  "python": {
+    "passed": 15,
+    "failed": 0,
+    "skipped": 0
+  },
+  "totalAutomatedTests": 173,
+  "releaseChecks": 20,
+  "docsLinks": 108,
+  "docsPages": 19,
+  "platform": "Linux x64",
+  "nodeRuntime": "22.16.0",
+  "pythonRuntime": "3.13.5",
+  "typescript": "5.8.3",
+  "nodeTypesUsed": "25.1.0",
+  "nodeTypesDeclared": "22.19.7",
+  "browser": "not verified",
+  "stableReleaseReady": false,
+  "allPlannedSourceFeaturesComplete": false
+}
